@@ -5,7 +5,7 @@ A 6-DOF arm with a two-finger gripper picks a cube from one stand and places it 
 - **Version A:** the arm is driven by **my own IK and trajectory code**, in Python with no MoveIt.
 - **Version B:** the same task is planned with **MoveIt 2**, in C++ with OMPL and Pilz planners.
 
-**Stack:** ROS 2 Jazzy · Gazebo Harmonic · ros2_control · MoveIt 2 · Python · C++ · MATLAB
+**Stack:** ROS 2 Lyrical / Jazzy · Gazebo Jetty / Harmonic · ros2_control · MoveIt 2 · Python · C++ · MATLAB
 
 > **Status: in progress (learning project).** The math and both simulation versions work, as described under Results. Next steps are a GUI demo video, hardware, and perception-based picking.
 
@@ -24,19 +24,26 @@ A 6-DOF arm with a two-finger gripper picks a cube from one stand and places it 
 
 These are the measured joint angles from `/joint_states` and the cube position from Gazebo during a Version A run. Joint 1 and joint 6 move together because the gripper keeps its yaw fixed. The raw data is in [`docs/sim_results/`](docs/sim_results).
 
+| Check | ROS 2 Lyrical + Gazebo Jetty | ROS 2 Jazzy + Gazebo Harmonic |
+|---|---|---|
+| `colcon build` of all 5 packages, including C++ | ✅ | ✅ |
+| Gazebo + ros2_control: all 3 controllers active | ✅ | ✅ |
+| Version A, own IK: cube placed | ✅ y = +14.4 cm | ✅ y = +14.2 cm |
+| Version B, MoveIt 2: every line 100% solved, cube placed | ✅ | ✅ |
+
 | Check | Result |
 |---|---|
-| `colcon build` of all 5 packages, including C++ | ✅ builds |
-| Gazebo + ros2_control | ✅ `joint_state_broadcaster`, `arm_controller` and `gripper_controller` all active |
-| Version A, own IK | ✅ 7 arm segments + 3 gripper moves, cube placed |
-| Version B, MoveIt 2 | ✅ every straight-line Cartesian segment 100% solved, cube placed |
 | Python math vs Pinocchio, 200 random poses | ✅ FK, IK, Jacobian and mass matrix agree to about 1e-13 or better; gravity and torques to about 1e-9 |
 | Unit tests (`arm6_pick_place/test`) | ✅ 4/4 pass |
 | MATLAB functions vs Python | ✅ identical FK, IK and Jacobian |
 
-The simulation runs were done headless (Gazebo server only, no GUI) on Ubuntu 24.04 with ROS 2 Jazzy. Not yet run: the RViz and Gazebo GUIs, and the MATLAB Robotics System Toolbox sections.
+The simulation runs were done headless (Gazebo server only, no GUI). The recorded plot is from the Jazzy run. Not yet run: the RViz and Gazebo GUIs, and the MATLAB Robotics System Toolbox sections.
 
-**Bug found and fixed during validation:** the Jazzy `joint_trajectory_controller` rejects a goal whose final point is not exactly at rest. The straight-line segments ended with about 3×10⁻⁵ rad/s of leftover velocity from the Jacobian, so the "down to cube" goal was rejected. The final point's velocity is now forced to zero in `pick_place_own_ik.py`.
+**Issues found and fixed during validation:**
+
+1. **Trajectory goal rejected (both distributions).** The `joint_trajectory_controller` rejects a goal whose final point is not exactly at rest. The straight-line segments ended with about 3×10⁻⁵ rad/s of leftover velocity from the Jacobian, so the "down to cube" goal was rejected. The final point's velocity is now forced to zero in `pick_place_own_ik.py`.
+2. **Lyrical: `ament_target_dependencies()` removed.** The C++ package now links with modern CMake targets (`target_link_libraries`), which build on both distributions.
+3. **Lyrical: controller settings not loaded.** Controllers no longer read their settings from the shared config file automatically. The spawners now pass `--param-file controllers.yaml`, which Jazzy accepts as well.
 
 ## The robot
 

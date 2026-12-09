@@ -13,7 +13,7 @@ A complete learning project. One small 6-DOF arm with a 2-finger gripper picks a
 | MoveIt 2 | SRDF, planners (OMPL, Pilz), controllers, RViz | `ros2_ws/src/arm6_moveit_config` |
 | Version B | the same task planned by **MoveIt** (C++) | `ros2_ws/src/arm6_moveit_demo` |
 
-Target: **Ubuntu 24.04 + ROS 2 Jazzy + Gazebo Harmonic**.
+Tested on **Ubuntu 26.04 + ROS 2 Lyrical + Gazebo Jetty** and on **Ubuntu 24.04 + ROS 2 Jazzy + Gazebo Harmonic**.
 
 ```
 ros2-pick-and-place/
@@ -142,7 +142,7 @@ ros2 launch arm6_moveit_demo pick_place_moveit.launch.py
 | Controllers stay `inactive` / spawner timeout | Gazebo is slow to start: wait, or relaunch. Check `ros2 control list_hardware_interfaces` |
 | Cube slips out of the fingers | Raise `effort` of the finger joints in the xacro (20 → 40) or `mu1/mu2` (2.0 → 3.0); close further (`GRIPPER_CLOSED` 0.012 → 0.008) |
 | MoveIt "cartesian path: 60 % solved" | Normal sometimes with KDL IK. Run again, or start from `home` |
-| `xacro: command not found` | `sudo apt install ros-jazzy-xacro` |
+| `xacro: command not found` | `sudo apt install ros-$ROS_DISTRO-xacro` |
 | A package isn't found after building | You forgot `source install/setup.bash` in this terminal |
 
 ---
@@ -153,7 +153,7 @@ ros2 launch arm6_moveit_demo pick_place_moveit.launch.py
 * **MATLAB functions vs Python**: FK, IK and Jacobian identical (tested in Octave).
 * **Trajectory**: all IK solutions within joint limits, straight lines straight to < 0.0001 mm, speeds below the URDF limits (unit tests in `arm6_pick_place/test`).
 * **URDF/xacro** processes in all modes. SRDF collision pairs were found by sampling 20,000 random poses.
-* **Build and simulation**: all 5 packages build with `colcon` (ROS 2 Jazzy). Version A and Version B were both run headless in Gazebo Harmonic and moved the cube to the place stand (see the main README).
+* **Build and simulation**: all 5 packages build with `colcon` on ROS 2 Lyrical and Jazzy. Version A and Version B were both run headless in Gazebo Jetty and Harmonic and moved the cube to the place stand (see the main README).
 * **Not yet run**: the RViz/Gazebo GUIs, `demo.launch.py` (MoveIt with mock hardware), and the MATLAB toolbox sections of `main_arm6.m`.
 
 > `arm6_pick_place/arm6_pick_place/arm_model.py` is a copy of `math/python/arm_model.py`. If you change the math, copy it again.

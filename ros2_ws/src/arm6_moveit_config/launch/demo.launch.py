@@ -18,8 +18,10 @@ def generate_launch_description():
     controllers = os.path.join(get_package_share_directory("arm6_gazebo"), "config", "controllers.yaml")
     rviz_cfg = os.path.join(get_package_share_directory("arm6_moveit_config"), "config", "moveit.rviz")
 
+    # --param-file passes each controller its settings (needed on Lyrical, fine on Jazzy)
     def spawner(name):
-        return Node(package="controller_manager", executable="spawner", arguments=[name])
+        return Node(package="controller_manager", executable="spawner",
+                    arguments=[name, "--param-file", controllers])
 
     return LaunchDescription([
         Node(package="robot_state_publisher", executable="robot_state_publisher",

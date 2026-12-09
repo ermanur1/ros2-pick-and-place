@@ -46,9 +46,12 @@ def generate_launch_description():
     clock_bridge = Node(package="ros_gz_bridge", executable="parameter_bridge",
                         arguments=["/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"], output="screen")
 
+    # --param-file passes each controller its settings. Lyrical requires it;
+    # Jazzy accepts it too.
     def spawner(name):
         return Node(package="controller_manager", executable="spawner",
-                    arguments=[name, "--controller-manager", "/controller_manager"], output="screen")
+                    arguments=[name, "--controller-manager", "/controller_manager",
+                               "--param-file", controllers], output="screen")
 
     jsb = spawner("joint_state_broadcaster")
     arm = spawner("arm_controller")
