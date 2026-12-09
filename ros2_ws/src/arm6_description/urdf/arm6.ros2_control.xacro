@@ -1,0 +1,52 @@
+<?xml version="1.0"?>
+<!--
+  ros2_control description: which joints exist, how we command them (position)
+  and what we read back (position + velocity).
+  The "hardware" is either Gazebo or a mock (fake) system that just echoes commands.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Home pose: elbow bent, gripper pointing down. Must match "home" in the SRDF. -->
+  <xacro:property name="home" value="${dict(joint1=0.0, joint2=0.2, joint3=1.3, joint4=0.0, joint5=1.6416, joint6=0.0)}"/>
+
+  <xacro:macro name="arm6_ros2_control" params="use_sim controllers_file">
+    <ros2_control name="arm6_system" type="system">
+      <hardware>
+        <xacro:if value="${use_sim}">
+          <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+        </xacro:if>
+        <xacro:unless value="${use_sim}">
+          <plugin>mock_components/GenericSystem</plugin>
+        </xacro:unless>
+      </hardware>
+
+      <xacro:macro name="ctrl_joint" params="name initial">
+        <joint name="${name}">
+          <command_interface name="position"/>
+          <state_interface name="position">
+            <param name="initial_value">${initial}</param>
+          </state_interface>
+          <state_interface name="velocity"/>
+        </joint>
+      </xacro:macro>
+
+      <xacro:ctrl_joint name="joint1" initial="${home['joint1']}"/>
+      <xacro:ctrl_joint name="joint2" initial="${home['joint2']}"/>
+      <xacro:ctrl_joint name="joint3" initial="${home['joint3']}"/>
+      <xacro:ctrl_joint name="joint4" initial="${home['joint4']}"/>
+      <xacro:ctrl_joint name="joint5" initial="${home['joint5']}"/>
+      <xacro:ctrl_joint name="joint6" initial="${home['joint6']}"/>
+      <xacro:ctrl_joint name="left_finger_joint" initial="0.035"/>
+      <xacro:ctrl_joint name="right_finger_joint" initial="0.035"/>
+    </ros2_control>
+
+    <xacro:if value="${use_sim}">
+      <gazebo>
+        <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+          <parameters>${controllers_file}</parameters>
+        </plugin>
+      </gazebo>
+    </xacro:if>
+  </xacro:macro>
+
+</robot>

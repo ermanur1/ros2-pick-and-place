@@ -1,0 +1,304 @@
+<?xml version="1.0"?>
+<!--
+  ARM6 - a 6-DOF teaching arm with a spherical wrist and a 2-finger gripper.
+  Built only from simple shapes (boxes and cylinders), so no CAD/mesh files are needed.
+
+  Key lengths (these SAME numbers are used in the Python and MATLAB math):
+    d1 = 0.20 m  ground -> shoulder axis (joint 2)
+    a2 = 0.25 m  shoulder -> elbow       (upper arm)
+    d4 = 0.22 m  elbow -> wrist centre   (forearm, joint 4 rolls about it)
+    d6 = 0.13 m  wrist centre -> TCP     (tool centre point between the fingers)
+
+  Zero pose: the arm stands straight up ("candle" pose), gripper pointing up.
+
+  Arguments:
+    use_sim:=true   -> ros2_control talks to Gazebo (gz_ros2_control)
+    use_sim:=false  -> ros2_control uses fake "mock" hardware (RViz / MoveIt only)
+    with_control:=false -> no ros2_control at all (plain URDF for MATLAB / pinocchio)
+-->
+<robot name="arm6" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:arg name="use_sim" default="false"/>
+  <xacro:arg name="controllers_file" default=""/>
+  <xacro:arg name="with_control" default="true"/>  <!-- false: plain URDF for MATLAB / pinocchio -->
+
+  <!-- ================= Parameters ================= -->
+  <xacro:property name="PI" value="3.14159265359"/>
+  <xacro:property name="d1" value="0.20"/>
+  <xacro:property name="a2" value="0.25"/>
+  <xacro:property name="d4" value="0.22"/>
+  <xacro:property name="base_h" value="0.06"/>   <!-- joint 1 sits on top of the base -->
+  <xacro:property name="j4_off" value="0.12"/>   <!-- where joint 4 sits along the forearm -->
+  <xacro:property name="j6_off" value="0.05"/>   <!-- wrist centre -> joint 6 -->
+  <xacro:property name="flange_h" value="0.02"/>
+  <xacro:property name="palm_h" value="0.03"/>
+  <xacro:property name="finger_len" value="0.06"/>
+  <xacro:property name="finger_travel" value="0.035"/>
+
+  <!-- ================= Colours ================= -->
+  <material name="orange"><color rgba="1.0 0.45 0.05 1"/></material>
+  <material name="dark"><color rgba="0.12 0.12 0.14 1"/></material>
+  <material name="steel"><color rgba="0.70 0.72 0.75 1"/></material>
+  <material name="blue"><color rgba="0.10 0.45 0.90 1"/></material>
+
+  <!-- ================= Inertia helpers ================= -->
+  <xacro:macro name="cyl_inertia" params="m r h xyz">
+    <inertial>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0"
+               iyy="${m*(3*r*r+h*h)/12}" iyz="0" izz="${m*r*r/2}"/>
+    </inertial>
+  </xacro:macro>
+  <xacro:macro name="box_inertia" params="m x y z xyz">
+    <inertial>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(y*y+z*z)/12}" ixy="0" ixz="0"
+               iyy="${m*(x*x+z*z)/12}" iyz="0" izz="${m*(x*x+y*y)/12}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- A cylinder lying along the y axis (used for joint "hubs") -->
+  <xacro:macro name="hub" params="r length z material">
+    <visual>
+      <origin xyz="0 0 ${z}" rpy="${PI/2} 0 0"/>
+      <geometry><cylinder radius="${r}" length="${length}"/></geometry>
+      <material name="${material}"/>
+    </visual>
+  </xacro:macro>
+
+  <!-- ================= World + base ================= -->
+  <link name="world"/>
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0.01"/>
+      <geometry><box size="0.24 0.24 0.02"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.04"/>
+      <geometry><cylinder radius="0.09" length="0.04"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.03"/>
+      <geometry><cylinder radius="0.09" length="0.06"/></geometry>
+    </collision>
+    <xacro:cyl_inertia m="4.0" r="0.09" h="0.06" xyz="0 0 0.03"/>
+  </link>
+
+  <!-- ================= Joint 1: base yaw ================= -->
+  <joint name="joint1" type="revolute">
+    <parent link="base_link"/>
+    <child link="link1"/>
+    <origin xyz="0 0 ${base_h}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="${-PI}" upper="${PI}" effort="60" velocity="1.5"/>
+  </joint>
+
+  <link name="link1">
+    <visual>
+      <origin xyz="0 0 0.03"/>
+      <geometry><cylinder radius="0.075" length="0.06"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.10"/>
+      <geometry><box size="0.08 0.10 0.08"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <xacro:hub r="0.055" length="0.15" z="${d1-base_h}" material="dark"/>
+    <collision>
+      <origin xyz="0 0 0.07"/>
+      <geometry><cylinder radius="0.075" length="0.14"/></geometry>
+    </collision>
+    <xacro:cyl_inertia m="1.2" r="0.07" h="0.14" xyz="0 0 0.07"/>
+  </link>
+
+  <!-- ================= Joint 2: shoulder pitch ================= -->
+  <joint name="joint2" type="revolute">
+    <parent link="link1"/>
+    <child link="link2"/>
+    <origin xyz="0 0 ${d1-base_h}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.9" upper="1.9" effort="60" velocity="1.5"/>
+  </joint>
+
+  <link name="link2">
+    <visual>
+      <origin xyz="0 0 ${a2/2}"/>
+      <geometry><box size="0.05 0.06 ${a2}"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <xacro:hub r="0.045" length="0.12" z="${a2}" material="dark"/>
+    <collision>
+      <origin xyz="0 0 ${a2/2}"/>
+      <geometry><box size="0.05 0.06 ${a2-0.10}"/></geometry>
+    </collision>
+    <xacro:box_inertia m="1.0" x="0.05" y="0.06" z="${a2}" xyz="0 0 ${a2/2}"/>
+  </link>
+
+  <!-- ================= Joint 3: elbow pitch ================= -->
+  <joint name="joint3" type="revolute">
+    <parent link="link2"/>
+    <child link="link3"/>
+    <origin xyz="0 0 ${a2}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.4" upper="2.4" effort="40" velocity="1.5"/>
+  </joint>
+
+  <link name="link3">
+    <visual>
+      <origin xyz="0 0 ${j4_off/2}"/>
+      <geometry><cylinder radius="0.035" length="${j4_off}"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${j4_off/2+0.02}"/>
+      <geometry><cylinder radius="0.035" length="${j4_off-0.04}"/></geometry>
+    </collision>
+    <xacro:cyl_inertia m="0.5" r="0.035" h="${j4_off}" xyz="0 0 ${j4_off/2}"/>
+  </link>
+
+  <!-- ================= Joint 4: forearm roll ================= -->
+  <joint name="joint4" type="revolute">
+    <parent link="link3"/>
+    <child link="link4"/>
+    <origin xyz="0 0 ${j4_off}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="${-PI}" upper="${PI}" effort="15" velocity="2.0"/>
+  </joint>
+
+  <link name="link4">
+    <visual>
+      <origin xyz="0 0 0.035"/>
+      <geometry><cylinder radius="0.03" length="0.07"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <xacro:hub r="0.03" length="0.08" z="${d4-j4_off}" material="dark"/>
+    <collision>
+      <origin xyz="0 0 0.035"/>
+      <geometry><cylinder radius="0.03" length="0.07"/></geometry>
+    </collision>
+    <xacro:cyl_inertia m="0.35" r="0.03" h="${d4-j4_off}" xyz="0 0 ${(d4-j4_off)/2}"/>
+  </link>
+
+  <!-- ================= Joint 5: wrist pitch (at the wrist centre) ================= -->
+  <joint name="joint5" type="revolute">
+    <parent link="link4"/>
+    <child link="link5"/>
+    <origin xyz="0 0 ${d4-j4_off}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.1" upper="2.1" effort="10" velocity="2.0"/>
+  </joint>
+
+  <link name="link5">
+    <visual>
+      <origin xyz="0 0 ${j6_off/2+0.01}"/>
+      <geometry><cylinder radius="0.028" length="${j6_off-0.02}"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${j6_off/2+0.01}"/>
+      <geometry><cylinder radius="0.028" length="${j6_off-0.02}"/></geometry>
+    </collision>
+    <xacro:cyl_inertia m="0.25" r="0.028" h="${j6_off}" xyz="0 0 ${j6_off/2}"/>
+  </link>
+
+  <!-- ================= Joint 6: tool roll ================= -->
+  <joint name="joint6" type="revolute">
+    <parent link="link5"/>
+    <child link="link6"/>
+    <origin xyz="0 0 ${j6_off}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="${-PI}" upper="${PI}" effort="10" velocity="2.5"/>
+  </joint>
+
+  <link name="link6">
+    <visual>
+      <origin xyz="0 0 ${flange_h/2}"/>
+      <geometry><cylinder radius="0.03" length="${flange_h}"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${flange_h/2}"/>
+      <geometry><cylinder radius="0.03" length="${flange_h}"/></geometry>
+    </collision>
+    <xacro:cyl_inertia m="0.08" r="0.03" h="${flange_h}" xyz="0 0 ${flange_h/2}"/>
+  </link>
+
+  <!-- ================= Gripper ================= -->
+  <joint name="flange_to_gripper" type="fixed">
+    <parent link="link6"/>
+    <child link="gripper_base"/>
+    <origin xyz="0 0 ${flange_h}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="gripper_base">
+    <visual>
+      <origin xyz="0 0 ${palm_h/2}"/>
+      <geometry><box size="0.04 0.11 ${palm_h}"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${palm_h/2}"/>
+      <geometry><box size="0.04 0.11 ${palm_h}"/></geometry>
+    </collision>
+    <xacro:box_inertia m="0.12" x="0.04" y="0.11" z="${palm_h}" xyz="0 0 ${palm_h/2}"/>
+  </link>
+
+  <!-- Each finger slides sideways. q = 0 -> fingers touch in the middle,
+       q = 0.035 -> each finger is 3.5 cm away from the centre (7 cm opening). -->
+  <xacro:macro name="finger" params="side sign">
+    <joint name="${side}_finger_joint" type="prismatic">
+      <parent link="gripper_base"/>
+      <child link="${side}_finger"/>
+      <origin xyz="0 0 ${palm_h}" rpy="0 0 0"/>
+      <axis xyz="0 ${sign} 0"/>
+      <limit lower="0.0" upper="${finger_travel}" effort="20" velocity="0.1"/>
+    </joint>
+    <link name="${side}_finger">
+      <visual>
+        <origin xyz="0 ${sign*0.006} ${finger_len/2}"/>
+        <geometry><box size="0.02 0.012 ${finger_len}"/></geometry>
+        <material name="blue"/>
+      </visual>
+      <collision>
+        <origin xyz="0 ${sign*0.006} ${finger_len/2}"/>
+        <geometry><box size="0.02 0.012 ${finger_len}"/></geometry>
+      </collision>
+      <xacro:box_inertia m="0.03" x="0.02" y="0.012" z="${finger_len}" xyz="0 ${sign*0.006} ${finger_len/2}"/>
+    </link>
+    <gazebo reference="${side}_finger">
+      <mu1>2.0</mu1>
+      <mu2>2.0</mu2>
+      <kp>100000.0</kp>
+      <kd>10.0</kd>
+      <minDepth>0.001</minDepth>
+    </gazebo>
+  </xacro:macro>
+  <xacro:finger side="left" sign="1"/>
+  <xacro:finger side="right" sign="-1"/>
+
+  <!-- Tool Centre Point: halfway down the finger pads. All the math targets THIS frame. -->
+  <joint name="tcp_joint" type="fixed">
+    <parent link="gripper_base"/>
+    <child link="tcp"/>
+    <origin xyz="0 0 ${palm_h + finger_len/2}" rpy="0 0 0"/>
+  </joint>
+  <link name="tcp"/>
+
+  <!-- ================= ros2_control ================= -->
+  <xacro:if value="$(arg with_control)">
+    <xacro:include filename="$(find arm6_description)/urdf/arm6.ros2_control.xacro"/>
+    <xacro:arm6_ros2_control use_sim="$(arg use_sim)" controllers_file="$(arg controllers_file)"/>
+  </xacro:if>
+
+</robot>

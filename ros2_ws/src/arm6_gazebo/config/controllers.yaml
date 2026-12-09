@@ -1,0 +1,45 @@
+# ros2_control controllers for ARM6 (used by Gazebo AND by the MoveIt mock demo)
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+    gripper_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+arm_controller:
+  ros__parameters:
+    joints: [joint1, joint2, joint3, joint4, joint5, joint6]
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    state_publish_rate: 50.0
+    action_monitor_rate: 20.0
+    allow_partial_joints_goal: false
+    constraints:
+      stopped_velocity_tolerance: 0.05
+      goal_time: 1.0
+      joint1: {goal: 0.05}
+      joint2: {goal: 0.05}
+      joint3: {goal: 0.05}
+      joint4: {goal: 0.05}
+      joint5: {goal: 0.05}
+      joint6: {goal: 0.05}
+
+gripper_controller:
+  ros__parameters:
+    joints: [left_finger_joint, right_finger_joint]
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    allow_partial_joints_goal: false
+    # goal: 0 = do not check. When the fingers squeeze the cube they can never reach
+    # the "closed" target, and that must still count as success.
+    constraints:
+      stopped_velocity_tolerance: 1.0
+      goal_time: 0.0
+      left_finger_joint: {goal: 0.0}
+      right_finger_joint: {goal: 0.0}
