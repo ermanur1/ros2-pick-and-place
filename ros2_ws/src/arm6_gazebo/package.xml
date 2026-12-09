@@ -2,7 +2,7 @@
 <package format="3">
   <name>arm6_gazebo</name>
   <version>1.0.0</version>
-  <description>Gazebo (Harmonic) world, ros2_control controllers and launch files for ARM6</description>
+  <description>Gazebo (Jetty) world, ros2_control controllers and launch files for ARM6</description>
   <maintainer email="you@example.com">Ermias</maintainer>
   <license>MIT</license>
 

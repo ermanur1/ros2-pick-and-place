@@ -1,4 +1,11 @@
-"""Quick self-test of the math (runs without ROS):  python3 -m pytest test/"""
+"""
+Unit tests for the arm math in arm_model.py: IK inverts FK, the Jacobian
+matches finite differences, the mass matrix is valid, and the pick-and-place
+plan stays inside the joint and speed limits.
+
+They need only NumPy and pytest, not ROS. Run them from the arm6_pick_place folder:
+    python3 -m pytest test/
+"""
 import numpy as np
 from arm6_pick_place import arm_model as am
 

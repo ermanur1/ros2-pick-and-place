@@ -14,8 +14,7 @@ find_package(geometry_msgs REQUIRED)
 
 add_executable(pick_place_moveit src/pick_place_moveit.cpp)
 target_compile_features(pick_place_moveit PUBLIC cxx_std_17)
-# Modern CMake targets: works on Jazzy and on Lyrical, where
-# ament_target_dependencies() was removed.
+# Link with modern CMake targets (ament_target_dependencies() was removed in Lyrical)
 target_link_libraries(pick_place_moveit
   rclcpp::rclcpp
   moveit_ros_planning_interface::moveit_move_group_interface
